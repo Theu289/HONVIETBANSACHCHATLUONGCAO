@@ -47,17 +47,16 @@ export function createApp(db) {
   const app = express();
   app.disable('x-powered-by');
   app.use(
-  helmet({
-    contentSecurityPolicy: {
-      directives: {
-        upgradeInsecureRequests:
-          process.env.COOKIE_SECURE === 'true' ? [] : null,
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          upgradeInsecureRequests: process.env.COOKIE_SECURE === 'true' ? [] : null,
+        },
       },
-    },
-    crossOriginEmbedderPolicy: false,
-    referrerPolicy: { policy: 'same-origin' },
-  }),
-);
+      crossOriginEmbedderPolicy: false,
+      referrerPolicy: { policy: 'same-origin' },
+    }),
+  );
   const parseJson = express.json({ limit: '64kb' });
   app.use((req, res, next) =>
     req.method === 'PUT' && /^\/api\/books\/[^/]+\/reviews\/?$/i.test(req.path)
