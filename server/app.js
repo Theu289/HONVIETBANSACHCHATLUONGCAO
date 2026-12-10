@@ -61,7 +61,7 @@ export function createApp(db) {
           upgradeInsecureRequests: process.env.COOKIE_SECURE === 'true' ? [] : null,
         },
       },
-      crossOriginEmbedderPolicy: false,
+      referrerPolicy: { policy: 'same-origin' },
     }),
   );
   const parseJson = express.json({ limit: '64kb' });
