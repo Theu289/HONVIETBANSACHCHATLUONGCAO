@@ -50,17 +50,10 @@ export function createApp(db) {
     helmet({
       contentSecurityPolicy: {
         directives: {
-          defaultSrc: ["'self'"],
-          scriptSrc: ["'self'"],
-          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-          fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-          imgSrc: ["'self'", 'https:', 'data:', 'blob:'],
-          mediaSrc: ["'self'", 'https://d8j0ntlcm91z4.cloudfront.net'],
-          connectSrc: ["'self'"],
-          objectSrc: ["'none'"],
           upgradeInsecureRequests: process.env.COOKIE_SECURE === 'true' ? [] : null,
         },
       },
+      crossOriginEmbedderPolicy: false,
       referrerPolicy: { policy: 'same-origin' },
     }),
   );
