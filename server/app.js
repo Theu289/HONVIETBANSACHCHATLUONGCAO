@@ -47,23 +47,17 @@ export function createApp(db) {
   const app = express();
   app.disable('x-powered-by');
   app.use(
-    helmet({
-      contentSecurityPolicy: {
-        directives: {
-          defaultSrc: ["'self'"],
-          scriptSrc: ["'self'"],
-          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-          fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-          imgSrc: ["'self'", 'https:', 'data:', 'blob:'],
-          mediaSrc: ["'self'", 'https://d8j0ntlcm91z4.cloudfront.net'],
-          connectSrc: ["'self'"],
-          objectSrc: ["'none'"],
-          upgradeInsecureRequests: process.env.COOKIE_SECURE === 'true' ? [] : null,
-        },
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        upgradeInsecureRequests:
+          process.env.COOKIE_SECURE === 'true' ? [] : null,
       },
-      referrerPolicy: { policy: 'same-origin' },
-    }),
-  );
+    },
+    crossOriginEmbedderPolicy: false,
+    referrerPolicy: { policy: 'same-origin' },
+  }),
+);
   const parseJson = express.json({ limit: '64kb' });
   app.use((req, res, next) =>
     req.method === 'PUT' && /^\/api\/books\/[^/]+\/reviews\/?$/i.test(req.path)
