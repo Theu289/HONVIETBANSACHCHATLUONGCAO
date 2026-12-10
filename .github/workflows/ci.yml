@@ -1,0 +1,52 @@
+
+name: HONVIET CI PIPELINE
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: honviet-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-check:
+    name: Code Quality, Test and Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+   
+      - name: Install dependencies
+        run: npm ci
+
+
+      - name: Check code formatting
+        run: npm run format:check
+
+
+      - name: Run automated tests
+        run: npm test
+
+
+      - name: Build application
+        run: npm run build
