@@ -1,11 +1,4 @@
-import type {
-  Book,
-  BookPage,
-  CartItem,
-  Category,
-  Order,
-  OrderReceipt,
-} from '../types';
+import type { Book, BookPage, CartItem, Category, Customer, Order, OrderReceipt } from '../types';
 import { readStorage, writeStorage } from './api';
 
 const STORAGE_KEY = 'honviet_static_state_v2';
@@ -137,7 +130,9 @@ function buildCategories(books: Book[]): Category[] {
   const map = new Map<string, number>();
   for (const book of books) {
     if (!book.active) continue;
-    map.set(book.category, (map.get(book.category) ?? 0) + 1);
+    const catName = typeof book.category === 'string' ? book.category.trim() : '';
+    if (!catName) continue;
+    map.set(catName, (map.get(catName) ?? 0) + 1);
   }
   return Array.from(map.entries()).map(([name, count]) => ({
     name,
@@ -156,30 +151,59 @@ function parseBody(options: RequestInit): Record<string, unknown> {
   }
 }
 
-export async function handleStaticFallback<T>(
-  url: string,
-  options: RequestInit = {}
-): Promise<T> {
+function sanitizeFallbackPayload<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== null && item !== undefined)
+      .map((item) => sanitizeFallbackPayload(item)) as unknown as T;
+  }
+
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+      if (val === undefined) {
+        if (
+          key === 'slug' ||
+          key === 'name' ||
+          key === 'title' ||
+          key === 'label' ||
+          key === 'code' ||
+          key === 'description' ||
+          key === 'message' ||
+          key === 'reason' ||
+          key === 'category' ||
+          key === 'author' ||
+          key === 'sku'
+        ) {
+          out[key] = '';
+        }
+        continue;
+      }
+      out[key] = sanitizeFallbackPayload(val);
+    }
+    return out as T;
+  }
+
+  return value;
+}
+
+export async function handleStaticFallback<T>(url: string, options: RequestInit = {}): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
   const [rawPath, rawQuery = ''] = url.split('?');
   const params = new URLSearchParams(rawQuery);
   const state = getState();
 
-  // Danh mục sách
   if (rawPath === '/categories' && method === 'GET') {
-    return buildCategories(state.books) as unknown as T;
+    return sanitizeFallbackPayload(buildCategories(state.books)) as unknown as T;
   }
 
-  // Chi tiết 1 cuốn sách theo id hoặc slug
   const bookDetailMatch = rawPath.match(/^\/books\/([^/]+)$/);
   if (bookDetailMatch && method === 'GET') {
     const key = decodeURIComponent(bookDetailMatch[1]);
-    const found =
-      state.books.find((b) => b.id === key || b.slug === key) ?? state.books[0];
-    return found as unknown as T;
+    const found = state.books.find((b) => b.id === key || b.slug === key) ?? state.books[0];
+    return sanitizeFallbackPayload(found) as unknown as T;
   }
 
-  // Danh sách sách có lọc từ khóa, danh mục, phân trang
   if (rawPath === '/books' && method === 'GET') {
     const q = (params.get('q') || params.get('search') || '').trim().toLowerCase();
     const category = (params.get('category') || '').trim();
@@ -195,7 +219,7 @@ export async function handleStaticFallback<T>(
         (b) =>
           b.title.toLowerCase().includes(q) ||
           b.author.toLowerCase().includes(q) ||
-          b.sku.toLowerCase().includes(q)
+          b.sku.toLowerCase().includes(q),
       );
     }
 
@@ -205,14 +229,13 @@ export async function handleStaticFallback<T>(
     const items = filtered.slice(start, start + limit);
 
     const bookPage: BookPage = { items, total, page, pages };
-    return bookPage as unknown as T;
+    return sanitizeFallbackPayload(bookPage) as unknown as T;
   }
 
-  // Giỏ hàng
   if (rawPath.startsWith('/cart')) {
     const body = parseBody(options);
     if (method === 'GET') {
-      return state.cart as unknown as T;
+      return sanitizeFallbackPayload(state.cart) as unknown as T;
     }
     if (method === 'POST' || method === 'PUT') {
       const bookId = String(body.bookId ?? body.id ?? '');
@@ -223,10 +246,7 @@ export async function handleStaticFallback<T>(
         if (existingIndex >= 0) {
           state.cart[existingIndex] = {
             ...state.cart[existingIndex],
-            quantity:
-              method === 'PUT'
-                ? quantity
-                : state.cart[existingIndex].quantity + quantity,
+            quantity: method === 'PUT' ? quantity : state.cart[existingIndex].quantity + quantity,
             selected: body.selected !== undefined ? Boolean(body.selected) : true,
           };
         } else {
@@ -234,7 +254,7 @@ export async function handleStaticFallback<T>(
         }
         saveState(state);
       }
-      return state.cart as unknown as T;
+      return sanitizeFallbackPayload(state.cart) as unknown as T;
     }
     if (method === 'DELETE') {
       const bookIdMatch = rawPath.match(/^\/cart\/([^/]+)$/);
@@ -245,15 +265,14 @@ export async function handleStaticFallback<T>(
         state.cart = [];
       }
       saveState(state);
-      return state.cart as unknown as T;
+      return sanitizeFallbackPayload(state.cart) as unknown as T;
     }
   }
 
-  // Đơn hàng
   if (rawPath.startsWith('/orders')) {
     const body = parseBody(options);
     if (method === 'GET') {
-      return state.orders as unknown as T;
+      return sanitizeFallbackPayload(state.orders) as unknown as T;
     }
     if (method === 'POST') {
       const now = new Date().toISOString();
@@ -269,15 +288,20 @@ export async function handleStaticFallback<T>(
       const discountAmt = Number(body.discount ?? 0);
       const total = Math.max(0, subtotal + shipping - discountAmt);
 
+      const defaultCustomer: Customer = {
+        name: 'Khách hàng tĩnh',
+        phone: '',
+        email: '',
+        address: '',
+        city: '',
+      };
+
       const order: Order = {
         id: `HV-${Date.now()}`,
-        customer: (body.customer as Order['customer']) ?? {
-          name: 'Khách hàng tĩnh',
-          phone: '',
-          email: '',
-          address: '',
-          city: '',
-        },
+        customer:
+          body.customer && typeof body.customer === 'object'
+            ? { ...defaultCustomer, ...(body.customer as Partial<Customer>) }
+            : defaultCustomer,
         items: itemsFromCart,
         subtotal,
         shipping,
@@ -302,9 +326,9 @@ export async function handleStaticFallback<T>(
         accessToken: 'static-demo-token',
         repeated: false,
       };
-      return receipt as unknown as T;
+      return sanitizeFallbackPayload(receipt) as unknown as T;
     }
   }
 
-  return [] as unknown as T;
+  return sanitizeFallbackPayload([] as unknown as T);
 }

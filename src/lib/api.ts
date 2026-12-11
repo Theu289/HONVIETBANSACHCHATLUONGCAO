@@ -2,10 +2,8 @@ import type { Book } from '../types';
 import { handleStaticFallback } from './staticFallback';
 
 function getViteApiUrl(): string | undefined {
-  if (typeof import.meta !== 'undefined' && import.meta.env) {
-    return import.meta.env.VITE_API_URL as string | undefined;
-  }
-  return undefined;
+  const meta = import.meta as unknown as { env?: Record<string, string | undefined> };
+  return meta?.env?.VITE_API_URL;
 }
 
 const configuredApiUrl = getViteApiUrl();
