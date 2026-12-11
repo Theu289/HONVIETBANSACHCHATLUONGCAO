@@ -1,8 +1,15 @@
 import type { Book } from '../types';
 import { handleStaticFallback } from './staticFallback';
 
-const API_BASE =
-  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') || '/api';
+function getViteApiUrl(): string | undefined {
+  if (typeof import.meta !== 'undefined' && import.meta.env) {
+    return import.meta.env.VITE_API_URL as string | undefined;
+  }
+  return undefined;
+}
+
+const configuredApiUrl = getViteApiUrl();
+const API_BASE = configuredApiUrl?.replace(/\/+$/, '') || '/api';
 
 const isStaticGithubPages =
   typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
@@ -10,7 +17,7 @@ const isStaticGithubPages =
 export async function api<T>(url: string, options: RequestInit = {}): Promise<T> {
   const normalizedUrl = url.startsWith('/') ? url : `/${url}`;
 
-  if (isStaticGithubPages && !import.meta.env.VITE_API_URL) {
+  if (isStaticGithubPages && !configuredApiUrl) {
     return handleStaticFallback<T>(normalizedUrl, options);
   }
 
