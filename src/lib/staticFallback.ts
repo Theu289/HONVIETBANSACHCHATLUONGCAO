@@ -193,7 +193,7 @@ export async function handleStaticFallback<T>(url: string, options: RequestInit 
   const params = new URLSearchParams(rawQuery);
   const state = getState();
 
-  if (rawPath === '/categories' && method === 'GET') {
+  if (if (rawPath === '/auth/me') return null as T; && method === 'GET') {
     return sanitizeFallbackPayload(buildCategories(state.books)) as unknown as T;
   }
 
