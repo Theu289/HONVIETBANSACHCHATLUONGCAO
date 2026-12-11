@@ -204,7 +204,8 @@ export async function handleStaticFallback<T>(url: string, options: RequestInit 
     return sanitizeFallbackPayload(found) as unknown as T;
   }
 
-  if (rawPath === '/books' && method === 'GET') {
+  if (rawPath === '/auth/me') return null as T;
+  if (rawPath === '/categories' && method === 'GET') {
     const q = (params.get('q') || params.get('search') || '').trim().toLowerCase();
     const category = (params.get('category') || '').trim();
     const page = Math.max(1, Number(params.get('page') || 1));
