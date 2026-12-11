@@ -1,49 +1,159 @@
-import type { Book } from '../types';
+import type {
+  Book,
+  BookPage,
+  CartItem,
+  Category,
+  Order,
+  OrderReceipt,
+} from '../types';
 import { readStorage, writeStorage } from './api';
 
-const STORAGE_KEY = 'honviet_static_state_v1';
+const STORAGE_KEY = 'honviet_static_state_v2';
 
 export const SAMPLE_BOOKS: Book[] = [
   {
-    id: 1,
+    id: 'book-1',
+    sku: 'HV-LS-001',
+    slug: 'lich-su-van-minh-viet-nam',
     title: 'Lịch Sử Văn Minh Việt Nam',
+    category: 'Lịch sử - Văn hóa',
     author: 'Nhiều tác giả',
-    isbn: '978-604-0001-01-1',
-    category: 'Lịch sử',
+    translator: '',
     price: 128000,
     originalPrice: 160000,
     stock: 25,
-    description: 'Tuyển tập khảo cứu chuyên sâu về văn hóa, đời sống và lịch sử Việt Nam.',
+    image: '',
+    description:
+      'Tuyển tập khảo cứu chuyên sâu về văn hóa, đời sống, nghệ thuật và tiến trình lịch sử Việt Nam.',
+    publisher: 'NXB Tri Thức',
+    supplier: 'Hồn Việt Books',
+    publicationYear: '2024',
+    pages: '420',
+    weight: '520g',
+    dimensions: '16 x 24 cm',
+    format: 'Bìa mềm',
+    language: 'Tiếng Việt',
+    rating: 4.9,
+    reviewCount: 38,
+    featured: true,
+    active: true,
+    sourceUrl: '',
+    scrapedAt: null,
+    sold: 142,
+    flashSale: null,
   },
   {
-    id: 2,
+    id: 'book-2',
+    sku: 'HV-KH-002',
+    slug: 'tu-duy-phan-bien-va-khoa-hoc-du-lieu',
     title: 'Tư Duy Phản Biện & Khoa Học Dữ Liệu',
+    category: 'Khoa học - Công nghệ',
     author: 'Ban Biên Tập Hồn Việt',
-    isbn: '978-604-0001-02-8',
-    category: 'Khoa học',
+    translator: '',
     price: 145000,
     originalPrice: 180000,
     stock: 18,
-    description: 'Hướng dẫn tiếp cận dữ liệu, lập luận chặt chẽ và giải quyết bài toán thực tế.',
+    image: '',
+    description:
+      'Hướng dẫn tiếp cận dữ liệu, đặt giả thuyết, kiểm chứng lập luận và trình bày kết quả rõ ràng.',
+    publisher: 'NXB Thế Giới',
+    supplier: 'Hồn Việt Books',
+    publicationYear: '2025',
+    pages: '356',
+    weight: '460g',
+    dimensions: '15.5 x 23.5 cm',
+    format: 'Bìa mềm',
+    language: 'Tiếng Việt',
+    rating: 4.8,
+    reviewCount: 24,
+    featured: true,
+    active: true,
+    sourceUrl: '',
+    scrapedAt: null,
+    sold: 96,
+    flashSale: null,
+  },
+  {
+    id: 'book-3',
+    sku: 'HV-VH-003',
+    slug: 'nhung-trang-van-xuoi-song-nui',
+    title: 'Những Trang Văn Xuôi Sông Núi',
+    category: 'Văn học Việt Nam',
+    author: 'Nguyễn Minh Châu & Tuyển tập',
+    translator: '',
+    price: 98000,
+    originalPrice: 120000,
+    stock: 30,
+    image: '',
+    description:
+      'Tuyển chọn truyện ngắn và bút ký giàu chất liệu đời sống, ký ức quê hương và chiều sâu nhân bản.',
+    publisher: 'NXB Văn Học',
+    supplier: 'Hồn Việt Books',
+    publicationYear: '2024',
+    pages: '284',
+    weight: '340g',
+    dimensions: '13 x 20.5 cm',
+    format: 'Bìa mềm',
+    language: 'Tiếng Việt',
+    rating: 4.7,
+    reviewCount: 19,
+    featured: false,
+    active: true,
+    sourceUrl: '',
+    scrapedAt: null,
+    sold: 74,
+    flashSale: null,
   },
 ];
 
 interface StaticState {
   books: Book[];
-  cart: Array<{ book: Book; quantity: number }>;
-  orders: unknown[];
+  cart: CartItem[];
+  orders: Order[];
 }
 
-function getState(): StaticState {
-  return readStorage<StaticState>(STORAGE_KEY, {
+function getInitialState(): StaticState {
+  return {
     books: SAMPLE_BOOKS,
     cart: [],
     orders: [],
-  });
+  };
+}
+
+function getState(): StaticState {
+  const saved = readStorage<StaticState>(STORAGE_KEY, getInitialState());
+  return {
+    books: Array.isArray(saved.books) && saved.books.length > 0 ? saved.books : SAMPLE_BOOKS,
+    cart: Array.isArray(saved.cart) ? saved.cart : [],
+    orders: Array.isArray(saved.orders) ? saved.orders : [],
+  };
 }
 
 function saveState(state: StaticState) {
   writeStorage(STORAGE_KEY, state);
+}
+
+function buildCategories(books: Book[]): Category[] {
+  const map = new Map<string, number>();
+  for (const book of books) {
+    if (!book.active) continue;
+    map.set(book.category, (map.get(book.category) ?? 0) + 1);
+  }
+  return Array.from(map.entries()).map(([name, count]) => ({
+    name,
+    count,
+    totalCount: count,
+    parentName: null,
+  }));
+}
+
+function parseBody(options: RequestInit): Record<string, unknown> {
+  if (!options.body) return {};
+  try {
+    return JSON.parse(String(options.body)) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
 }
 
 export async function handleStaticFallback<T>(
@@ -51,58 +161,150 @@ export async function handleStaticFallback<T>(
   options: RequestInit = {}
 ): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
+  const [rawPath, rawQuery = ''] = url.split('?');
+  const params = new URLSearchParams(rawQuery);
   const state = getState();
 
-  // Danh sách sách & chi tiết sách
-  if (url.startsWith('/books') && method === 'GET') {
-    const matchId = url.match(/^\/books\/(\d+)/);
-    if (matchId) {
-      const book = state.books.find((b) => b.id === Number(matchId[1])) ?? state.books[0];
-      return book as unknown as T;
-    }
-    return { items: state.books, books: state.books, total: state.books.length } as unknown as T;
+  // Danh mục sách
+  if (rawPath === '/categories' && method === 'GET') {
+    return buildCategories(state.books) as unknown as T;
   }
 
-  // Giỏ hàng lưu cục bộ trên trình duyệt
-  if (url.startsWith('/cart')) {
+  // Chi tiết 1 cuốn sách theo id hoặc slug
+  const bookDetailMatch = rawPath.match(/^\/books\/([^/]+)$/);
+  if (bookDetailMatch && method === 'GET') {
+    const key = decodeURIComponent(bookDetailMatch[1]);
+    const found =
+      state.books.find((b) => b.id === key || b.slug === key) ?? state.books[0];
+    return found as unknown as T;
+  }
+
+  // Danh sách sách có lọc từ khóa, danh mục, phân trang
+  if (rawPath === '/books' && method === 'GET') {
+    const q = (params.get('q') || params.get('search') || '').trim().toLowerCase();
+    const category = (params.get('category') || '').trim();
+    const page = Math.max(1, Number(params.get('page') || 1));
+    const limit = Math.max(1, Number(params.get('limit') || 12));
+
+    let filtered = state.books.filter((b) => b.active);
+    if (category && category !== 'Tất cả') {
+      filtered = filtered.filter((b) => b.category === category);
+    }
+    if (q) {
+      filtered = filtered.filter(
+        (b) =>
+          b.title.toLowerCase().includes(q) ||
+          b.author.toLowerCase().includes(q) ||
+          b.sku.toLowerCase().includes(q)
+      );
+    }
+
+    const total = filtered.length;
+    const pages = Math.max(1, Math.ceil(total / limit));
+    const start = (page - 1) * limit;
+    const items = filtered.slice(start, start + limit);
+
+    const bookPage: BookPage = { items, total, page, pages };
+    return bookPage as unknown as T;
+  }
+
+  // Giỏ hàng
+  if (rawPath.startsWith('/cart')) {
+    const body = parseBody(options);
     if (method === 'GET') {
-      return { items: state.cart } as unknown as T;
+      return state.cart as unknown as T;
     }
-    if (options.body) {
-      const parsed = JSON.parse(String(options.body));
-      if (parsed.bookId) {
-        const book = state.books.find((b) => b.id === Number(parsed.bookId));
-        if (book) {
-          const existing = state.cart.find((i) => i.book.id === book.id);
-          if (existing) {
-            existing.quantity += Number(parsed.quantity || 1);
-          } else {
-            state.cart.push({ book, quantity: Number(parsed.quantity || 1) });
-          }
-          saveState(state);
+    if (method === 'POST' || method === 'PUT') {
+      const bookId = String(body.bookId ?? body.id ?? '');
+      const quantity = Math.max(1, Number(body.quantity ?? 1));
+      const book = state.books.find((b) => b.id === bookId);
+      if (book) {
+        const existingIndex = state.cart.findIndex((item) => item.book.id === book.id);
+        if (existingIndex >= 0) {
+          state.cart[existingIndex] = {
+            ...state.cart[existingIndex],
+            quantity:
+              method === 'PUT'
+                ? quantity
+                : state.cart[existingIndex].quantity + quantity,
+            selected: body.selected !== undefined ? Boolean(body.selected) : true,
+          };
+        } else {
+          state.cart.push({ book, quantity, selected: true });
         }
+        saveState(state);
       }
+      return state.cart as unknown as T;
     }
-    return { items: state.cart } as unknown as T;
+    if (method === 'DELETE') {
+      const bookIdMatch = rawPath.match(/^\/cart\/([^/]+)$/);
+      const targetId = bookIdMatch ? decodeURIComponent(bookIdMatch[1]) : String(body.bookId ?? '');
+      if (targetId) {
+        state.cart = state.cart.filter((item) => item.book.id !== targetId);
+      } else {
+        state.cart = [];
+      }
+      saveState(state);
+      return state.cart as unknown as T;
+    }
   }
 
-  // Đặt hàng lưu tạm trên trình duyệt
-  if (url.startsWith('/orders')) {
-    if (method === 'POST' && options.body) {
-      const order = {
-        id: Date.now(),
-        createdAt: new Date().toISOString(),
-        status: 'Đã ghi nhận (chế độ tĩnh)',
-        ...JSON.parse(String(options.body)),
+  // Đơn hàng
+  if (rawPath.startsWith('/orders')) {
+    const body = parseBody(options);
+    if (method === 'GET') {
+      return state.orders as unknown as T;
+    }
+    if (method === 'POST') {
+      const now = new Date().toISOString();
+      const itemsFromCart = state.cart.map((c) => ({
+        bookId: c.book.id,
+        title: c.book.title,
+        image: c.book.displayImage || c.book.image,
+        price: c.book.price,
+        quantity: c.quantity,
+      }));
+      const subtotal = itemsFromCart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+      const shipping = Number(body.shipping ?? 0);
+      const discountAmt = Number(body.discount ?? 0);
+      const total = Math.max(0, subtotal + shipping - discountAmt);
+
+      const order: Order = {
+        id: `HV-${Date.now()}`,
+        customer: (body.customer as Order['customer']) ?? {
+          name: 'Khách hàng tĩnh',
+          phone: '',
+          email: '',
+          address: '',
+          city: '',
+        },
+        items: itemsFromCart,
+        subtotal,
+        shipping,
+        total,
+        discount: discountAmt,
+        couponCode: (body.couponCode as string | null) ?? null,
+        delivery: (body.delivery as Order['delivery']) ?? null,
+        status: 'pending',
+        note: String(body.note ?? 'Đơn lưu tạm trên trình duyệt (GitHub Pages)'),
+        created_at: now,
+        updated_at: now,
+        user_id: null,
+        timeline: [{ type: 'status', status: 'pending', at: now }],
       };
+
       state.orders.unshift(order);
       state.cart = [];
       saveState(state);
-      return order as unknown as T;
+
+      const receipt: OrderReceipt = {
+        order,
+        accessToken: 'static-demo-token',
+        repeated: false,
+      };
+      return receipt as unknown as T;
     }
-    return { items: state.orders, orders: state.orders } as unknown as T;
   }
 
-  // Các endpoint khác ở bản tĩnh trả về rỗng an toàn thay vì làm crash trang
-  return { ok: true, items: [] } as unknown as T;
+  return [] as unknown as T;
 }
