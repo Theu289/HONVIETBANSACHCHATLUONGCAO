@@ -1,11 +1,4 @@
-import type {
-  Book,
-  BookPage,
-  CartItem,
-  Category,
-  Order,
-  OrderReceipt,
-} from '../types';
+import type { Book, BookPage, CartItem, Category, Order, OrderReceipt } from '../types';
 import { readStorage, writeStorage } from './api';
 
 const STORAGE_KEY = 'honviet_static_state_v2';
@@ -156,10 +149,7 @@ function parseBody(options: RequestInit): Record<string, unknown> {
   }
 }
 
-export async function handleStaticFallback<T>(
-  url: string,
-  options: RequestInit = {}
-): Promise<T> {
+export async function handleStaticFallback<T>(url: string, options: RequestInit = {}): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
   const [rawPath, rawQuery = ''] = url.split('?');
   const params = new URLSearchParams(rawQuery);
@@ -174,8 +164,7 @@ export async function handleStaticFallback<T>(
   const bookDetailMatch = rawPath.match(/^\/books\/([^/]+)$/);
   if (bookDetailMatch && method === 'GET') {
     const key = decodeURIComponent(bookDetailMatch[1]);
-    const found =
-      state.books.find((b) => b.id === key || b.slug === key) ?? state.books[0];
+    const found = state.books.find((b) => b.id === key || b.slug === key) ?? state.books[0];
     return found as unknown as T;
   }
 
@@ -195,7 +184,7 @@ export async function handleStaticFallback<T>(
         (b) =>
           b.title.toLowerCase().includes(q) ||
           b.author.toLowerCase().includes(q) ||
-          b.sku.toLowerCase().includes(q)
+          b.sku.toLowerCase().includes(q),
       );
     }
 
@@ -223,10 +212,7 @@ export async function handleStaticFallback<T>(
         if (existingIndex >= 0) {
           state.cart[existingIndex] = {
             ...state.cart[existingIndex],
-            quantity:
-              method === 'PUT'
-                ? quantity
-                : state.cart[existingIndex].quantity + quantity,
+            quantity: method === 'PUT' ? quantity : state.cart[existingIndex].quantity + quantity,
             selected: body.selected !== undefined ? Boolean(body.selected) : true,
           };
         } else {

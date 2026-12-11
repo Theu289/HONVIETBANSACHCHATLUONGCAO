@@ -2,10 +2,8 @@ import type { Book } from '../types';
 import { handleStaticFallback } from './staticFallback';
 
 function getViteApiUrl(): string | undefined {
-  if (typeof import.meta !== 'undefined' && import.meta.env) {
-    return import.meta.env.VITE_API_URL as string | undefined;
-  }
-  return undefined;
+  const meta = import.meta as unknown as { env?: Record<string, string | undefined> };
+  return meta?.env?.VITE_API_URL;
 }
 
 const configuredApiUrl = getViteApiUrl();
@@ -28,17 +26,19 @@ export async function api<T>(url: string, options: RequestInit = {}): Promise<T>
       headers: { 'Content-Type': 'application/json', ...options.headers },
     });
 
-    const contentType = response.headers.get('content-type') || '';
-    if (!contentType.includes('application/json')) {
+    let data: unknown;
+    try {
+      data = await response.json();
+    } catch {
       if (isStaticGithubPages) {
         return handleStaticFallback<T>(normalizedUrl, options);
       }
       throw new Error('Máy chủ trả về phản hồi không hợp lệ.');
     }
 
-    const data = await response.json();
+    const record = (data && typeof data === 'object' ? data : {}) as { message?: string };
     if (!response.ok) {
-      throw new Error(data.message || 'Không thể kết nối. Vui lòng thử lại.');
+      throw new Error(record.message || 'Không thể kết nối. Vui lòng thử lại.');
     }
     return data as T;
   } catch (err) {
